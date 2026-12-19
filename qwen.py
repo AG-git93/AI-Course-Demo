@@ -16,13 +16,13 @@ def setting(name: str) -> str:
     return value
 
 
-def server_url() -> str:
-    """Server address without a trailing slash or /v1."""
-    return setting("QWEN_BASE_URL").rstrip("/").removesuffix("/v1")
+def base_url() -> str:
+    """API address without a trailing slash. /chat/completions is added to this."""
+    return setting("QWEN_BASE_URL").rstrip("/")
 
 
 def client() -> OpenAI:
-    return OpenAI(base_url=f"{server_url()}/v1", api_key=setting("QWEN_API_KEY"))
+    return OpenAI(base_url=base_url(), api_key=setting("QWEN_API_KEY"))
 
 
 def model() -> str:

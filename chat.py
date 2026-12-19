@@ -6,7 +6,8 @@ import qwen
 
 def main() -> None:
     client, model = qwen.client(), qwen.model()
-    messages = [{"role": "system", "content": "You are a helpful assistant."}]
+    system = {"role": "system", "content": "You are a helpful assistant."}
+    messages = []
     print(f"Chatting with {model}. Type 'exit' to stop.")
     while True:
         try:
@@ -20,15 +21,13 @@ def main() -> None:
             continue
         messages.append({"role": "user", "content": text})
         print("Qwen: ", end="", flush=True)
-        reply = ""
         try:
-            stream = client.chat.completions.create(model=model, messages=messages, stream=True)
-            for chunk in stream:
-                piece = chunk.choices[0].delta.content if chunk.choices else None
-                if piece:
-                    reply += piece
-                    print(piece, end="", flush=True)
-            print()
+            # Not streamed: some gateways in front of Qwen do not support stream=True.
+            # Only recent messages are sent, so long chats fit a small (8,192 token) context window.
+            response = client.chat.completions.create(
+                model=model, messages=[system, *messages[-9:]], max_tokens=1000)
+            reply = response.choices[0].message.content or ""
+            print(reply)
         except OpenAIError as error:
             print(f"\nRequest failed: {error}")
             messages.pop()

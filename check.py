@@ -1,5 +1,4 @@
 """Check what the Qwen server supports. Run: uv run check.py"""
-import os
 import sys
 from urllib.parse import urlparse
 
@@ -7,16 +6,16 @@ import httpx
 
 import qwen
 
-url, key = qwen.server_url(), qwen.setting("QWEN_API_KEY")
+url, key, name = qwen.base_url(), qwen.setting("QWEN_API_KEY"), qwen.model()
 http = httpx.Client(headers={"Authorization": f"Bearer {key}"}, timeout=120)
 parsed = urlparse(url)
 if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1"}:
-    print("NOTE  Plain http: your key and prompts are not encrypted. Fine on a private network or VPN only.")
+    print("NOTE  Plain http: your key and prompts are not encrypted. Do not send private data.")
 
 
-def call(label: str, method: str, path: str, body: dict | None = None) -> dict | None:
+def call(label: str, address: str, body: dict) -> dict | None:
     try:
-        response = http.request(method, url + path, json=body)
+        response = http.post(address, json={"model": name, **body})
         response.raise_for_status()
         data = response.json()
     except httpx.HTTPStatusError as error:
@@ -29,25 +28,25 @@ def call(label: str, method: str, path: str, body: dict | None = None) -> dict |
     return None
 
 
-models = call("Server reachable, key accepted (/v1/models)", "GET", "/v1/models")
-if models:
-    for item in models.get("data", []):
-        limit = item.get("max_model_len")
-        print(f"        model: {item.get('id')}" + (f"  (context {limit})" if limit else ""))
-name = os.getenv("QWEN_MODEL", "").strip()
-if not name:
-    sys.exit("Set QWEN_MODEL in .env to one of the names above, then run this again.")
-
-question = [{"role": "user", "content": "What is the weather in Delhi? Use the tool."}]
+weather = [{"role": "user", "content": "What is the weather in Delhi? Use the tool."}]
 schema = {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}
-app_ok = call("Demo app (/v1/chat/completions)", "POST", "/v1/chat/completions",
-              {"model": name, "messages": [{"role": "user", "content": "Say hello."}], "max_tokens": 512})
-reply = call("Claude Code (/v1/messages)", "POST", "/v1/messages",
-             {"model": name, "messages": question, "max_tokens": 2048,
-              "tools": [{"name": "get_weather", "description": "Get the weather", "input_schema": schema}]})
-tools_ok = bool(reply) and any(b.get("type") == "tool_use" for b in reply.get("content") or [])
-if reply:
-    print("OK    Tool calling" if tools_ok else
-          "FAIL  Tool calling: the model answered without using the tool. Claude Code cannot edit files or run commands without this.")
-print(f"\nDemo app: {'ready' if app_ok else 'not ready'}.  Claude Code: {'ready' if tools_ok else 'not ready'}.")
-sys.exit(0 if app_ok and tools_ok else 1)
+
+chat = call("Chat", f"{url}/chat/completions",
+            {"messages": [{"role": "user", "content": "Say hello in five words."}], "max_tokens": 50})
+if chat:
+    print(f"        Qwen said: {chat['choices'][0]['message']['content']}")
+
+tools = call("Tool request accepted", f"{url}/chat/completions",
+             {"messages": weather, "max_tokens": 200, "tools": [
+                 {"type": "function", "function": {"name": "get_weather", "parameters": schema}}]})
+if tools:
+    used = bool(tools["choices"][0]["message"].get("tool_calls"))
+    print("OK    Model called the tool" if used else "NOTE  Model answered without calling the tool")
+
+# Claude Code adds /v1/messages to the address, so test exactly what claude-qwen would use.
+messages = call("Claude Code API (optional)", f"{url.removesuffix('/v1')}/v1/messages",
+                {"messages": weather, "max_tokens": 200, "tools": [{"name": "get_weather", "input_schema": schema}]})
+claude_ok = bool(messages) and any(b.get("type") == "tool_use" for b in messages.get("content") or [])
+
+print(f"\nDemo app: {'ready' if chat else 'not ready'}.  Claude Code: {'ready' if claude_ok else 'not supported by this server'}.")
+sys.exit(0 if chat else 1)
