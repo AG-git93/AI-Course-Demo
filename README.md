@@ -1,6 +1,6 @@
 # AI Course Demo: connect to a Qwen API
 
-Connect to a self-hosted Qwen model from your terminal, then from Python. You need the **server address** and **API key** shared with you. Commands are for Mac and Linux. On Windows, use WSL.
+Connect to a self-hosted Qwen model from your terminal, then from Python. You need the **server address** and **API key** shared with you. Steps 1 to 5 are for Mac and Linux. On Windows, go to [Windows steps](#windows-steps-powershell).
 
 ```
 AI-Course-Demo/
@@ -70,6 +70,51 @@ reply = qwen.client().chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
+## Windows steps (PowerShell)
+
+Open **PowerShell** from the Start menu. You do not need WSL.
+
+**1. Install Git and uv.** Then close PowerShell and open it again, so it can find them.
+
+```powershell
+winget install --id Git.Git -e --source winget
+winget install --id astral-sh.uv -e --source winget
+```
+
+**2. Get the code**
+
+```powershell
+cd ~
+git clone https://github.com/biplob819/AI-Course-Demo.git
+cd AI-Course-Demo
+```
+
+**3. Add your settings.** Fill in `QWEN_BASE_URL` and `QWEN_API_KEY`, save, and close Notepad.
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+**4. Call Qwen without any code.** The first command loads your settings into this window. The rest send a question and print the answer.
+
+```powershell
+Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item "Env:$name" $value.Trim() }
+
+$body = @{ model = $env:QWEN_MODEL; max_tokens = 200; messages = @(@{ role = "user"; content = "Explain what a GPU does in simple terms" }) } | ConvertTo-Json -Depth 5
+$reply = Invoke-RestMethod -Method Post -Uri "$env:QWEN_BASE_URL/chat/completions" -Headers @{ Authorization = "Bearer $env:QWEN_API_KEY" } -ContentType "application/json" -Body $body -TimeoutSec 60
+$reply.choices[0].message.content
+```
+
+**5. Call Qwen from Python**
+
+```powershell
+uv run check.py
+uv run chat.py
+```
+
+`check.py` should end with `Demo app: ready`. In the chat, type `exit` to stop. Step 5 above (your own code) works the same on Windows.
+
 ## If something goes wrong
 
 | What you see | What to do |
@@ -78,7 +123,9 @@ print(reply.choices[0].message.content)
 | `404` or `Not Found` | Check that `QWEN_BASE_URL` includes the path, such as `/api1`, and not `/chat/completions`. |
 | Timeout or connection refused | The server may be off, or your network may be blocking it. |
 | `Upstream failure` | The gateway may not support `stream=True`. Leave it out. |
-| You changed `.env` but curl uses the old value | Run `set -a; source .env; set +a` again. |
+| You changed `.env` but the direct call uses the old value | Load your settings again: `set -a; source .env; set +a` on Mac or Linux, or the `Get-Content .env` line on Windows. |
+| `cd: no such file or directory` or `Cannot find path` | Run `git clone` first, or you may already be inside the folder. Check with `pwd`. |
+| `winget`, `git` or `uv` is not recognized | Close and reopen PowerShell. If it still fails, install from [git-scm.com](https://git-scm.com/downloads/win) or the [uv site](https://docs.astral.sh/uv/getting-started/installation/). |
 
 ## Keep your key safe
 
@@ -86,4 +133,4 @@ Never commit `.env` or paste your key into code, chat or screenshots. If the add
 
 ## Optional: Claude Code on Qwen
 
-`./claude-qwen` runs Claude Code on your server, but only if the server has the Anthropic-style `/v1/messages` API with tool calling, and a context window of about 64,000 tokens or more. `check.py` tells you whether the API is there. Anthropic does not support running Claude Code on other models.
+`./claude-qwen` (Mac, Linux or WSL) runs Claude Code on your server, but only if the server has the Anthropic-style `/v1/messages` API with tool calling, and a context window of about 64,000 tokens or more. `check.py` tells you whether the API is there. Anthropic does not support running Claude Code on other models.
