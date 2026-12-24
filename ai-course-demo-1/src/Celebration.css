@@ -1,0 +1,140 @@
+html:has(.celebration[open]) {
+  overflow: hidden;
+}
+
+.celebration {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: linear-gradient(#0b1e3f, #1f4a70 75%);
+  color: #fff;
+}
+
+.celebration[open] {
+  display: grid;
+  place-items: center;
+  animation: celebrate-in 0.35s ease-out;
+}
+
+.hills {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 38%;
+}
+
+.show {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* String of lights */
+.lights {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-around;
+  border-top: 3px solid #0a1730;
+}
+
+.bulb {
+  --glow: #ffd166;
+  width: 11px;
+  height: 18px;
+  margin-top: 6px;
+  border-radius: 45% 45% 50% 50%;
+  background: var(--glow);
+  box-shadow: 0 0 16px 3px var(--glow);
+  animation: twinkle 1.6s ease-in-out infinite alternate;
+}
+
+.bulb:nth-child(even) {
+  margin-top: 16px;
+  animation-delay: -0.8s;
+}
+
+.bulb:nth-child(4n + 2) {
+  --glow: #ff5d5d;
+}
+
+.bulb:nth-child(4n + 3) {
+  --glow: #4fd1b5;
+}
+
+.bulb:nth-child(4n) {
+  --glow: #7cc4ff;
+}
+
+/* Greeting */
+.wish {
+  position: relative;
+  padding: 0 20px 22vh;
+  text-align: center;
+  text-shadow: 0 2px 18px rgba(6, 18, 40, 0.65);
+}
+
+.wish-year {
+  margin: 0;
+  color: #ffd166;
+  font-size: clamp(5rem, 20vw, 11rem);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.wish h2 {
+  margin: 8px 0 12px;
+  font-size: clamp(1.8rem, 6vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.wish p:not(.wish-year) {
+  margin: 0 0 26px;
+  font-size: 1.1rem;
+}
+
+.wish button {
+  min-height: 48px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b1e3f;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wish button:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 3px;
+}
+
+@keyframes celebrate-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes twinkle {
+  from {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebration[open],
+  .bulb {
+    animation: none;
+  }
+}

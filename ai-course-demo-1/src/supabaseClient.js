@@ -14,7 +14,7 @@ export async function loadFaqsFromSupabase() {
   if (!supabase) return null
   const { data, error } = await supabase
     .from('faqs')
-    .select('id, question, answer')
+    .select('id, category, question, answer')
     .order('sort_order')
   if (error) {
     console.warn('Supabase: could not load FAQs, using local demo data.', error.message)
