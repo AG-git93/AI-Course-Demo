@@ -1,10 +1,11 @@
 # Sahaay: customer-support demo
 
-A small React + Vite website for a classroom demo. It shows a home page,
-three sample FAQ cards and a chat box with scripted replies.
+A small React + Vite website for a classroom demo. It shows sample FAQ cards
+you can search and filter, and a chat box with scripted replies. The name button
+at the top right opens a New Year celebration.
 
-**Everything here is demo data.** There are no live AI calls, no logins, no
-database and no real customer information.
+**Everything here is demo data.** There are no live AI calls, no logins and
+no real customer information.
 
 ## Run it
 
@@ -19,7 +20,8 @@ Then open the address it prints (usually http://localhost:5173).
 
 - `src/demoData.js`: the fictional FAQs and chat replies (edit these first)
 - `src/App.jsx`: the page layout and chat behaviour
-- `src/App.css`, `src/index.css`: the styling
+- `src/Celebration.jsx`: the New Year screen (snow, confetti, fireworks)
+- `src/App.css`, `src/index.css`, `src/Celebration.css`: the styling
 
 ## Connect to Supabase (optional)
 
@@ -27,7 +29,8 @@ The FAQ cards can be loaded from a Supabase table. Without this, the site
 uses the local demo data and says "Local demo data" above the cards.
 
 1. In Supabase, open **SQL Editor**, paste in `supabase/setup.sql` and press **Run**.
-   This creates a read-only `faqs` table with three fictional rows.
+   This creates a read-only `faqs` table with 24 fictional rows. It is safe to
+   run again if you set the table up with an earlier version.
 2. In Supabase, open **Project Settings -> API Keys** and copy the
    **publishable key** (starts with `sb_publishable_`).
 3. Open `.env.local` and paste the key after `VITE_SUPABASE_PUBLISHABLE_KEY=`.
