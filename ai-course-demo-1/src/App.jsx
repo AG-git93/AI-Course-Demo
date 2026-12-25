@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Celebration from './Celebration.jsx'
-import { faqs as localFaqs, getDemoReply, greeting } from './demoData.js'
+import { faqs as localFaqs, findFaq, getDemoReply, greeting } from './demoData.js'
 import { loadFaqsFromSupabase } from './supabaseClient.js'
+import { canListen, useVoice } from './useVoice.js'
 import './App.css'
 
 const OWNER_NAME = 'Arnab'
@@ -29,8 +30,17 @@ function App() {
   const [draft, setDraft] = useState('')
   const [celebrating, setCelebrating] = useState(false)
   const [theme, setTheme] = useState(readSavedTheme)
+  const [matchedId, setMatchedId] = useState(null)
   const chatRef = useRef(null)
   const messagesRef = useRef(null)
+  const voice = useVoice({ onFinal: (text) => ask(text, { byVoice: true }) })
+
+  // Let the highlighted FAQ card fade back after a moment.
+  useEffect(() => {
+    if (!matchedId) return
+    const timer = setTimeout(() => setMatchedId(null), 2500)
+    return () => clearTimeout(timer)
+  }, [matchedId])
 
   // Try to load the FAQ cards from Supabase once. If that isn't set up yet,
   // the local demo FAQs stay on screen.
@@ -67,15 +77,21 @@ function App() {
       `${faq.question} ${faq.answer}`.toLowerCase().includes(term),
   )
 
-  function ask(text) {
+  function ask(text, { byVoice = false } = {}) {
     const clean = text.trim()
     if (!clean) return
+    const reply = getDemoReply(clean, faqs)
     setMessages((current) => [
       ...current,
-      { from: 'user', text: clean },
-      { from: 'bot', text: getDemoReply(clean, faqs) },
+      { from: 'user', text: clean, byVoice },
+      { from: 'bot', text: reply },
     ])
     setDraft('')
+    if (byVoice) {
+      // Show which common question the spoken words matched, and say the answer.
+      setMatchedId(findFaq(clean, faqs)?.id ?? null)
+      voice.speak(reply)
+    }
   }
 
   function askFromCard(question) {
@@ -179,7 +195,7 @@ function App() {
                 <button
                   key={faq.id}
                   type="button"
-                  className="faq-card"
+                  className={`faq-card${matchedId === faq.id ? ' matched' : ''}`}
                   onClick={() => askFromCard(faq.question)}
                 >
                   <span className="faq-question">{faq.question}</span>
@@ -195,16 +211,25 @@ function App() {
         <section ref={chatRef} className="chat" aria-labelledby="chat-title">
           <div className="chat-header">
             <h2 id="chat-title">Chat with Sahaay Bot</h2>
-            <span className="chat-note">Scripted replies, not live AI</span>
+            <span className="chat-note">
+              Scripted replies, not live AI{canListen ? ' · Press the mic to talk' : ''}
+            </span>
           </div>
 
           <ul ref={messagesRef} className="messages" aria-live="polite">
             {messages.map((message, index) => (
               <li key={index} className={`message ${message.from}`}>
+                {message.byVoice && <span className="voice-tag">Spoken</span>}
                 {message.text}
               </li>
             ))}
           </ul>
+
+          {(voice.listening || voice.error) && (
+            <p className={`voice-status${voice.error ? ' error' : ''}`} role="status">
+              {voice.error || 'Listening… speak your question, then pause.'}
+            </p>
+          )}
 
           <form className="composer" onSubmit={handleSubmit}>
             <label htmlFor="message" className="visually-hidden">
@@ -213,12 +238,30 @@ function App() {
             <input
               id="message"
               type="text"
-              placeholder="Type your question…"
-              value={draft}
+              placeholder={canListen ? 'Type or speak your question…' : 'Type your question…'}
+              value={voice.listening ? voice.interim : draft}
               onChange={(event) => setDraft(event.target.value)}
+              readOnly={voice.listening}
               autoComplete="off"
             />
-            <button type="submit" disabled={!draft.trim()}>
+            {canListen && (
+              <button
+                type="button"
+                className={`mic-button${voice.listening ? ' listening' : ''}`}
+                aria-pressed={voice.listening}
+                aria-label={voice.listening ? 'Stop listening' : 'Speak your question'}
+                title={voice.listening ? 'Stop listening' : 'Speak your question'}
+                onClick={voice.listening ? voice.stop : voice.start}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"
+                  />
+                </svg>
+              </button>
+            )}
+            <button type="submit" disabled={voice.listening || !draft.trim()}>
               Send
             </button>
           </form>
