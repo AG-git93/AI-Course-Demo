@@ -30,6 +30,7 @@
   --aura-pink: rgba(255, 92, 200, 0.22);
   --aura-purple: rgba(155, 92, 255, 0.22);
   --shadow: rgba(0, 0, 0, 0.8);
+  --snow: 255, 255, 255;
 
   font-family: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.55;
@@ -58,6 +59,7 @@
   --aura-pink: rgba(255, 92, 200, 0.08);
   --aura-purple: rgba(155, 92, 255, 0.1);
   --shadow: rgba(0, 0, 0, 0.6);
+  --snow: 255, 255, 255;
 }
 
 /* Light: bright paper with gentle colour washes */
@@ -82,6 +84,7 @@
   --aura-pink: rgba(255, 92, 200, 0.12);
   --aura-purple: rgba(155, 92, 255, 0.12);
   --shadow: rgba(20, 23, 51, 0.25);
+  --snow: 132, 150, 230;
 }
 
 * {
@@ -98,6 +101,8 @@ body {
     radial-gradient(70vw 60vh at 50% 110%, var(--aura-purple), transparent 70%),
     var(--bg);
   background-attachment: fixed;
+  /* Its own layer, so the grid and the snow (z-index -1) sit above this background */
+  isolation: isolate;
 }
 
 /* Faint tech grid over the whole page */

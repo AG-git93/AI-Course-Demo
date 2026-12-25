@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Celebration from './Celebration.jsx'
+import Snowfall from './Snowfall.jsx'
 import { faqs as localFaqs, findFaq, getDemoReply, greeting } from './demoData.js'
 import { loadFaqsFromSupabase } from './supabaseClient.js'
 import { canListen, useVoice } from './useVoice.js'
@@ -8,6 +9,9 @@ import './App.css'
 const OWNER_NAME = 'Arnab'
 const ALL = 'All'
 const STACKED_LAYOUT = '(max-width: 860px)'
+// How long the bot "types" before its reply appears.
+const TYPING_MS = 750
+const TILT_DEGREES = 4
 // Keep this key in step with the early script in index.html.
 const THEME_KEY = 'sahaay-theme'
 const THEMES = [
@@ -31,9 +35,14 @@ function App() {
   const [celebrating, setCelebrating] = useState(false)
   const [theme, setTheme] = useState(readSavedTheme)
   const [matchedId, setMatchedId] = useState(null)
+  const [typing, setTyping] = useState(0)
   const chatRef = useRef(null)
   const messagesRef = useRef(null)
+  const timersRef = useRef([])
   const voice = useVoice({ onFinal: (text) => ask(text, { byVoice: true }) })
+
+  // Cancel any pending bot replies if the app goes away.
+  useEffect(() => () => timersRef.current.forEach(clearTimeout), [])
 
   // Let the highlighted FAQ card fade back after a moment.
   useEffect(() => {
@@ -66,8 +75,8 @@ function App() {
   // Keep the newest message in view, without moving the page itself.
   useEffect(() => {
     const list = messagesRef.current
-    list.scrollTop = list.scrollHeight
-  }, [messages])
+    list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
+  }, [messages, typing])
 
   const categories = [ALL, ...new Set(faqs.map((faq) => faq.category))]
   const term = search.trim().toLowerCase()
@@ -81,16 +90,41 @@ function App() {
     const clean = text.trim()
     if (!clean) return
     const reply = getDemoReply(clean, faqs)
-    setMessages((current) => [
-      ...current,
-      { from: 'user', text: clean, byVoice },
-      { from: 'bot', text: reply },
-    ])
+    setMessages((current) => [...current, { from: 'user', text: clean, byVoice }])
     setDraft('')
     if (byVoice) {
-      // Show which common question the spoken words matched, and say the answer.
+      // Show which common question the spoken words matched.
       setMatchedId(findFaq(clean, faqs)?.id ?? null)
-      voice.speak(reply)
+    }
+
+    // Show the typing dots for a moment, then the reply.
+    setTyping((count) => count + 1)
+    const timer = setTimeout(() => {
+      timersRef.current = timersRef.current.filter((item) => item !== timer)
+      setTyping((count) => count - 1)
+      setMessages((current) => [...current, { from: 'bot', text: reply }])
+      if (byVoice) voice.speak(reply)
+    }, TYPING_MS)
+    timersRef.current.push(timer)
+  }
+
+  // Tilt the floating chat a little towards the pointer (mouse only).
+  function tiltChat(event) {
+    if (event.pointerType !== 'mouse' || window.matchMedia(STACKED_LAYOUT).matches) return
+    const panel = chatRef.current
+    const box = panel.getBoundingClientRect()
+    const x = (event.clientX - box.left) / box.width - 0.5
+    const y = (event.clientY - box.top) / box.height - 0.5
+    panel.style.setProperty('--tilt-x', `${(-y * TILT_DEGREES).toFixed(2)}deg`)
+    panel.style.setProperty('--tilt-y', `${(x * TILT_DEGREES).toFixed(2)}deg`)
+    panel.style.setProperty('--shine-x', `${((x + 0.5) * 100).toFixed(1)}%`)
+    panel.style.setProperty('--shine-y', `${((y + 0.5) * 100).toFixed(1)}%`)
+  }
+
+  function resetTilt() {
+    const panel = chatRef.current
+    for (const name of ['--tilt-x', '--tilt-y', '--shine-x', '--shine-y']) {
+      panel.style.removeProperty(name)
     }
   }
 
@@ -109,6 +143,7 @@ function App() {
 
   return (
     <>
+      <Snowfall />
       <header className="header">
         <div className="brand">
           <span className="logo" aria-hidden="true">S</span>
@@ -208,22 +243,58 @@ function App() {
           )}
         </section>
 
-        <section ref={chatRef} className="chat" aria-labelledby="chat-title">
+        <section
+          ref={chatRef}
+          className="chat"
+          aria-labelledby="chat-title"
+          onPointerMove={tiltChat}
+          onPointerLeave={resetTilt}
+        >
+          <span className="chat-shine" aria-hidden="true" />
           <div className="chat-header">
-            <h2 id="chat-title">Chat with Sahaay Bot</h2>
-            <span className="chat-note">
-              Scripted replies, not live AI{canListen ? ' · Press the mic to talk' : ''}
-            </span>
+            <span className="bot-avatar large" aria-hidden="true">S</span>
+            <div className="chat-title">
+              <h2 id="chat-title">Chat with Sahaay Bot</h2>
+              <span className="chat-note">
+                <span className="online-dot" aria-hidden="true" />
+                Online · scripted replies, not live AI
+              </span>
+            </div>
           </div>
 
           <ul ref={messagesRef} className="messages" aria-live="polite">
             {messages.map((message, index) => (
-              <li key={index} className={`message ${message.from}`}>
-                {message.byVoice && <span className="voice-tag">Spoken</span>}
-                {message.text}
+              <li key={index} className={`message-row ${message.from}`}>
+                {message.from === 'bot' && (
+                  <span className="bot-avatar" aria-hidden="true">S</span>
+                )}
+                <div className={`message ${message.from}`}>
+                  {message.byVoice && <span className="voice-tag">Spoken</span>}
+                  {message.text}
+                </div>
               </li>
             ))}
+            {typing > 0 && (
+              <li className="message-row bot">
+                <span className="bot-avatar" aria-hidden="true">S</span>
+                <div className="message bot typing" aria-label="Sahaay Bot is typing">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              </li>
+            )}
           </ul>
+
+          {!voice.listening && (
+            <div className="quick-replies" role="group" aria-label="Suggested questions">
+              {faqs.slice(0, 4).map((faq) => (
+                <button key={faq.id} type="button" onClick={() => ask(faq.question)}>
+                  {faq.question}
+                </button>
+              ))}
+            </div>
+          )}
 
           {(voice.listening || voice.error) && (
             <p className={`voice-status${voice.error ? ' error' : ''}`} role="status">

@@ -362,28 +362,144 @@
   top: 96px;
   display: flex;
   flex-direction: column;
-  height: min(640px, calc(100vh - 120px));
+  height: min(660px, calc(100vh - 120px));
   background: var(--chat-bg);
-  box-shadow: 0 40px 80px -40px rgba(155, 92, 255, 0.55);
+  box-shadow:
+    0 2px 0 0 rgba(255, 255, 255, 0.06) inset,
+    0 30px 60px -30px rgba(155, 92, 255, 0.65),
+    0 70px 120px -60px rgba(79, 140, 255, 0.55);
   overflow: hidden;
   scroll-margin-top: 90px;
+  /* Floating: a slow bob, plus a small 3D tilt towards the mouse (set in App.jsx) */
+  transform: perspective(1200px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.35s ease-out, box-shadow 0.35s;
+  animation: chat-float 7s ease-in-out infinite;
 }
 
-/* Gradient hairline along the top of the chat panel */
-.chat::before {
+.chat:hover {
+  box-shadow:
+    0 2px 0 0 rgba(255, 255, 255, 0.08) inset,
+    0 40px 70px -30px rgba(155, 92, 255, 0.8),
+    0 80px 140px -60px rgba(255, 92, 200, 0.5);
+}
+
+@keyframes chat-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -10px;
+  }
+}
+
+/* A glowing gradient edge that slowly travels round the panel */
+@property --edge-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.chat::after {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: var(--gradient);
+  inset: 0;
+  z-index: 2;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--edge-angle),
+    var(--blue),
+    var(--purple),
+    var(--pink),
+    transparent 60%,
+    var(--blue)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.85;
+  pointer-events: none;
+  animation: edge-spin 6s linear infinite;
+}
+
+@keyframes edge-spin {
+  to {
+    --edge-angle: 360deg;
+  }
+}
+
+/* Soft light that follows the mouse across the glass */
+.chat-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(
+    420px circle at var(--shine-x, 50%) var(--shine-y, -20%),
+    rgba(255, 255, 255, 0.09),
+    transparent 60%
+  );
+  pointer-events: none;
 }
 
 .chat-header {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-title {
+  display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 22px 22px 16px;
-  border-bottom: 1px solid var(--border);
+}
+
+.bot-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--gradient);
+  color: var(--white);
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: 0 0 16px -4px rgba(155, 92, 255, 0.9);
+}
+
+.bot-avatar.large {
+  width: 44px;
+  height: 44px;
+  font-size: 1.1rem;
+  box-shadow:
+    0 0 0 3px var(--chat-bg),
+    0 0 0 5px rgba(155, 92, 255, 0.5),
+    0 0 26px -2px rgba(255, 92, 200, 0.7);
+}
+
+.online-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #3ddc97;
+  vertical-align: 1px;
+  animation: online-pulse 2s ease-out infinite;
+}
+
+@keyframes online-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(61, 220, 151, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(61, 220, 151, 0);
+  }
 }
 
 .chat h2 {
@@ -408,22 +524,114 @@
   list-style: none;
 }
 
+.message-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  animation: message-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+.message-row.user {
+  justify-content: flex-end;
+  transform-origin: bottom right;
+}
+
+.message-row.bot {
+  transform-origin: bottom left;
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
+}
+
 .message {
-  max-width: 86%;
+  max-width: 82%;
   padding: 11px 16px;
   border-radius: 20px;
   overflow-wrap: anywhere;
+  transition: transform 0.2s;
+}
+
+.message:hover {
+  transform: translateY(-1px);
 }
 
 .message.bot {
-  align-self: flex-start;
   border: 1px solid var(--border);
   background: var(--surface-strong);
   border-bottom-left-radius: 6px;
+  box-shadow: 0 10px 24px -18px var(--shadow);
+}
+
+/* Three bouncing dots while the bot "types" */
+.message.typing {
+  display: flex;
+  gap: 5px;
+  padding: 15px 16px;
+}
+
+.message.typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: typing-dot 1.1s ease-in-out infinite;
+}
+
+.message.typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.message.typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.4;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+/* Suggested questions as chips just above the input */
+.quick-replies {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+
+.quick-replies button {
+  flex: none;
+  padding: 7px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.quick-replies button:hover {
+  border-color: rgba(155, 92, 255, 0.7);
+  box-shadow: var(--glow);
+  transform: translateY(-2px);
 }
 
 .message.user {
-  align-self: flex-end;
   background: var(--gradient);
   color: var(--white);
   border-bottom-right-radius: 6px;
@@ -449,6 +657,20 @@
 
 .composer input:focus {
   border-color: var(--purple);
+  box-shadow: 0 0 0 4px rgba(155, 92, 255, 0.18);
+}
+
+.composer input {
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.composer button[type='submit'] {
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.composer button[type='submit']:not(:disabled):hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 24px -6px rgba(255, 92, 200, 0.9);
 }
 
 .composer button {
@@ -549,7 +771,7 @@
   .chat {
     position: relative;
     top: 0;
-    height: 540px;
+    height: 560px;
   }
 }
 
@@ -583,7 +805,22 @@
   }
 
   .eyebrow::before,
-  .composer .mic-button.listening {
+  .composer .mic-button.listening,
+  .chat,
+  .chat::after,
+  .message-row,
+  .message.typing span,
+  .online-dot {
     animation: none;
+  }
+
+  .chat {
+    transform: none;
+  }
+
+  .message,
+  .quick-replies button,
+  .composer button[type='submit'] {
+    transition: none;
   }
 }
