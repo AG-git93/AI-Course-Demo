@@ -7,6 +7,18 @@ import './App.css'
 const OWNER_NAME = 'Arnab'
 const ALL = 'All'
 const STACKED_LAYOUT = '(max-width: 860px)'
+// Keep this key in step with the early script in index.html.
+const THEME_KEY = 'sahaay-theme'
+const THEMES = [
+  { id: 'dark', label: 'Dark' },
+  { id: 'gray', label: 'Gray' },
+  { id: 'light', label: 'Light' },
+]
+
+function readSavedTheme() {
+  const current = document.documentElement.dataset.theme
+  return THEMES.some((theme) => theme.id === current) ? current : 'dark'
+}
 
 function App() {
   const [faqs, setFaqs] = useState(localFaqs)
@@ -16,6 +28,7 @@ function App() {
   const [messages, setMessages] = useState([{ from: 'bot', text: greeting }])
   const [draft, setDraft] = useState('')
   const [celebrating, setCelebrating] = useState(false)
+  const [theme, setTheme] = useState(readSavedTheme)
   const chatRef = useRef(null)
   const messagesRef = useRef(null)
 
@@ -29,6 +42,16 @@ function App() {
       }
     })
   }, [])
+
+  // Apply the chosen colour theme to the whole page and remember it.
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      // Storage can be blocked; the theme still applies for this visit.
+    }
+  }, [theme])
 
   // Keep the newest message in view, without moving the page itself.
   useEffect(() => {
@@ -70,11 +93,29 @@ function App() {
 
   return (
     <>
-      <div className="top">
-        <header className="header inner">
-          <div className="brand">
-            <span className="logo" aria-hidden="true">S</span>
-            Sahaay
+      <header className="header">
+        <div className="brand">
+          <span className="logo" aria-hidden="true">S</span>
+          <span className="brand-name">Sahaay</span>
+        </div>
+        <div className="header-actions">
+          <div
+            className="theme-switch"
+            role="radiogroup"
+            aria-label="Colour theme"
+            style={{ '--active': THEMES.findIndex((item) => item.id === theme) }}
+          >
+            {THEMES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={theme === item.id}
+                onClick={() => setTheme(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
           <button
             type="button"
@@ -84,16 +125,19 @@ function App() {
           >
             {OWNER_NAME}
           </button>
-        </header>
+        </div>
+      </header>
 
-        <section className="hero inner">
-          <h1>Help, when you need it.</h1>
-          <p>
-            Sahaay is a customer-support demo. Pick a common question or type your
-            own, and see how a support chat could work.
-          </p>
-        </section>
-      </div>
+      <section className="hero inner">
+        <span className="eyebrow">Smart support desk</span>
+        <h1>
+          Help, <span className="gradient-text">when you need it.</span>
+        </h1>
+        <p>
+          Sahaay is a customer-support demo. Pick a common question or type your
+          own, and see how a support chat could work.
+        </p>
+      </section>
 
       <main className="workspace inner">
         <section className="faq" aria-labelledby="faq-title">
