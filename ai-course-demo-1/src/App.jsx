@@ -4,7 +4,7 @@ import { faqs as localFaqs, getDemoReply, greeting } from './demoData.js'
 import { loadFaqsFromSupabase } from './supabaseClient.js'
 import './App.css'
 
-const OWNER_NAME = 'Biplob'
+const OWNER_NAME = 'Arnab'
 const ALL = 'All'
 const STACKED_LAYOUT = '(max-width: 860px)'
 
